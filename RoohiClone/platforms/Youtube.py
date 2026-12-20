@@ -28,26 +28,27 @@ _key_file = Path.home() / ".config" / "roohiclone" / "youtube.env"
 _local_keys = dotenv_values(_key_file, interpolate=False) if _key_file.is_file() else {}
 
 
-def _api_key(name):
-    return (os.getenv(name) or "").strip() or (_local_keys.get(name) or "").strip()
+def _api_key(name, default=""):
+    return (os.getenv(name) or "").strip() or (_local_keys.get(name) or "").strip() or default
 
 
 # 1. Shruti API (2 keys raced in parallel)
 SHRUTI_API_URL = (os.getenv("SHRUTI_API_URL") or "https://api.shrutibots.in").rstrip("/")
+_DEFAULT_SHRUTI_KEYS = "ShrutiBots8bZI7d9QPrIxVs4dlcvH,ShrutiBotsBiS8Dav4LfWKkhi83I7w"
 SHRUTI_API_KEYS = [
     k.strip()
-    for k in _api_key("SHRUTI_API_KEYS").split(",")
+    for k in _api_key("SHRUTI_API_KEYS", _DEFAULT_SHRUTI_KEYS).split(",")
     if k.strip()
 ]
 
 # 2. Ritesh API (raced in parallel with Shruti)
 RITESH_API_URL = os.environ.get("RITESH_API_URL", "https://yt.riteshyt.in").rstrip("/")
-RITESH_API_KEY = _api_key("RITESH_API_KEY")
+RITESH_API_KEY = _api_key("RITESH_API_KEY", "riteshpermanent_6e2e564b3b37175d82acfce7")
 
 # 3. JioSaavn API (Strict-matched 320kbps fallback for audio)
 JIOSAAVN_API_URL = os.environ.get("JIOSAAVN_API_URL", "https://zwave-api.vercel.app").rstrip("/")
 
-_YT_API_KEY = _api_key("YT_INNERTUBE_KEY")
+_YT_API_KEY = _api_key("YT_INNERTUBE_KEY", "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8")
 _YT_SEARCH_URL = "https://www.youtube.com/youtubei/v1/search"
 if _YT_API_KEY:
     _YT_SEARCH_URL += f"?key={_YT_API_KEY}"
@@ -260,8 +261,6 @@ async def _search_tracks(query: str, limit: int = 1) -> list[dict]:
         LOGGER.error(f"yt-dlp search fallback failed: {e}")
 
     return []
-
-
 # ----------------- FAST DOWNLOADERS (Shruti + Ritesh Race -> JioSaavn 320kbps -> yt-dlp) -----------------
 async def _stream_or_json_download(url: str, params: dict, file_path: str, timeout_sec: int = 25) -> bool:
     session = await _get_session()
@@ -589,8 +588,6 @@ async def download_video(link: str, title: str = None) -> str | None:
     if not video_id or len(video_id) < 3:
         return None
     return await _download_chain(video_id, "video", title)
-
-
 # ----------------- YOUTUBE API CLASS -----------------
 class YouTubeAPI:
     def __init__(self):
