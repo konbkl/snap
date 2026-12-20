@@ -80,10 +80,6 @@ INTRO = fancy("Stream songs, videos, and live audio directly in your group voice
 
 
 def start_caption(user, bot):
-    return (
-        f"<b>✧  {bot}  ♫</b>\n\n"
-        f"{fancy('Hey')} {user}!\n"
-        + quote(INTRO)
-        + f"\n{fancy('Try')}  <code>/play Tum Hi Ho</code>\n"
-        + f'<a href="{CLONE_URL}">@clone_MUSICrobot</a>  ·  {fancy("Tap to create your bot")}'
-    )
+    from strings import get_string
+
+    return get_string("en")["start_2"].format(user, bot)
