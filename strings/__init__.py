@@ -94,7 +94,7 @@ def _roohi_overrides():
         "help_2": q(f"<b>{fancy('Click the button below to get my help menu in your PM.')}</b>"),
         "NO_CLONE_MSG": fancy("Tap below to create your bot with") + " @clone_MUSICrobot",
         "start_1": "<b>♫ {0}</b>  ·  " + fancy("Online") + "  {1}\n" + q(__import__("roohifont").INTRO),
-        "start_2": __import__("roohifont").start_caption("{0}", "{1}"),
+        "start_2": languages["en"]["start_2"],
         "help_1": __import__("strings.roohihelp", fromlist=["HELP_HOME"]).HELP_HOME,
         "play_1": q(f"<b>🔎 {fancy('Searching your song...')}</b>"),
     }
