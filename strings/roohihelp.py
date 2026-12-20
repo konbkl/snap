@@ -109,12 +109,6 @@ SECTIONS = {
         "\n• " + fancy("You can also toggle it from the player button."),
         "❏ " + fancy("Only group admins can manage autoplay."),
     ]))),
-    "vclogs": ("VC-Logs", _sec("Voice chat logs", "\n".join([
-        _cmd("/vclogger on", "log who joins / leaves the voice chat."),
-        _cmd("/vclogger off", "turn voice chat logs off."),
-        _cmd("/vclogger", "check current status."),
-        "\n❏ " + fancy("Log messages auto delete after a few seconds."),
-    ]))),
     "inline": ("Inline", _sec("Bot play button details", "\n".join([
         "🎛 <b>" + fancy("Manage your music playback directly through inline buttons with ease.") + "</b>\n",
         "<b>" + fancy("Playback controls") + " :</b>",
