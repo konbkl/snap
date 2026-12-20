@@ -1,6 +1,5 @@
 import asyncio
 import glob
-import html
 import logging
 import os
 import random
@@ -32,21 +31,9 @@ def _api_key(name, default=""):
     return (os.getenv(name) or "").strip() or (_local_keys.get(name) or "").strip() or default
 
 
-# 1. Shruti API (2 keys raced in parallel)
-SHRUTI_API_URL = (os.getenv("SHRUTI_API_URL") or "https://api.shrutibots.in").rstrip("/")
-_DEFAULT_SHRUTI_KEYS = "ShrutiBots8bZI7d9QPrIxVs4dlcvH,ShrutiBotsBiS8Dav4LfWKkhi83I7w"
-SHRUTI_API_KEYS = [
-    k.strip()
-    for k in _api_key("SHRUTI_API_KEYS", _DEFAULT_SHRUTI_KEYS).split(",")
-    if k.strip()
-]
-
-# 2. Ritesh API (raced in parallel with Shruti)
+# 1. Ritesh API
 RITESH_API_URL = os.environ.get("RITESH_API_URL", "https://yt.riteshyt.in").rstrip("/")
 RITESH_API_KEY = _api_key("RITESH_API_KEY", "riteshpermanent_6e2e564b3b37175d82acfce7")
-
-# 3. JioSaavn API (Strict-matched 320kbps fallback for audio)
-JIOSAAVN_API_URL = os.environ.get("JIOSAAVN_API_URL", "https://zwave-api.vercel.app").rstrip("/")
 
 _YT_API_KEY = _api_key("YT_INNERTUBE_KEY", "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8")
 _YT_SEARCH_URL = "https://www.youtube.com/youtubei/v1/search"
@@ -261,7 +248,7 @@ async def _search_tracks(query: str, limit: int = 1) -> list[dict]:
         LOGGER.error(f"yt-dlp search fallback failed: {e}")
 
     return []
-# ----------------- FAST DOWNLOADERS (Shruti + Ritesh Race -> JioSaavn 320kbps -> yt-dlp) -----------------
+# ----------------- FAST DOWNLOADER (Ritesh API ONLY) -----------------
 async def _stream_or_json_download(url: str, params: dict, file_path: str, timeout_sec: int = 25) -> bool:
     session = await _get_session()
     timeout = aiohttp.ClientTimeout(total=timeout_sec, connect=6)
@@ -316,26 +303,10 @@ async def _stream_or_json_download(url: str, params: dict, file_path: str, timeo
     return False
 
 
-async def _shruti_single_try(video_id: str, dl_kind: str, key: str, idx: int, title: str | None) -> str | None:
-    ext = "mp4" if dl_kind == "video" else "mp3"
-    file_path = os.path.join(DOWNLOAD_DIR, f"shr_{idx}_{video_id}.{ext}")
-    if os.path.exists(file_path) and os.path.getsize(file_path) > 50000:
-        return file_path
-
-    for params in (
-        {"url": video_id, "type": dl_kind, "api_key": key},
-        {"query": video_id, "dl_type": dl_kind, "quality": 720, "api_key": key},
-    ):
-        ok = await _stream_or_json_download(f"{SHRUTI_API_URL}/download", params, file_path, timeout_sec=30)
-        if ok:
-            LOGGER.info(f"SUCCESS: '{title or video_id}' via Shruti key#{idx + 1}!")
-            return file_path
-    return None
-
-
 async def _ritesh_single_try(video_id: str, dl_kind: str, title: str | None) -> str | None:
     if not RITESH_API_URL or not RITESH_API_KEY:
         return None
+    os.makedirs(DOWNLOAD_DIR, exist_ok=True)
     ext = "mp4" if dl_kind == "video" else "mp3"
     file_path = os.path.join(DOWNLOAD_DIR, f"rit_{video_id}.{ext}")
     if os.path.exists(file_path) and os.path.getsize(file_path) > 50000:
@@ -351,206 +322,8 @@ async def _ritesh_single_try(video_id: str, dl_kind: str, title: str | None) -> 
     if ok:
         LOGGER.info(f"SUCCESS: '{title or video_id}' via Ritesh API!")
         return file_path
+    LOGGER.warning(f"Ritesh API failed for '{title or video_id}' ({dl_kind})")
     return None
-
-
-async def _race_shruti_and_ritesh(video_id: str, dl_kind: str, title: str | None) -> str | None:
-    os.makedirs(DOWNLOAD_DIR, exist_ok=True)
-    tasks: list[asyncio.Task] = []
-    if SHRUTI_API_URL and SHRUTI_API_KEYS:
-        for idx, key in enumerate(SHRUTI_API_KEYS):
-            tasks.append(asyncio.create_task(_shruti_single_try(video_id, dl_kind, key, idx, title)))
-    if RITESH_API_URL and RITESH_API_KEY:
-        tasks.append(asyncio.create_task(_ritesh_single_try(video_id, dl_kind, title)))
-
-    if not tasks:
-        return None
-
-    pending = set(tasks)
-    winner: str | None = None
-    try:
-        while pending:
-            done, pending = await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
-            for t in done:
-                try:
-                    res = t.result()
-                    if res and os.path.exists(res) and os.path.getsize(res) > 50000:
-                        winner = res
-                        break
-                except Exception:
-                    pass
-            if winner:
-                break
-    finally:
-        for t in pending:
-            t.cancel()
-        if pending:
-            await asyncio.gather(*pending, return_exceptions=True)
-
-    return winner
-
-
-def _clean_title_tokens(text: str) -> set[str]:
-    text = html.unescape(text or "").lower()
-    text = re.sub(
-        r"\(.*?\)|\[.*?\]|official\s*(?:music\s*)?video|lyric(?:al)?\s*video|full\s*song|audio|4k|hd|remix|lofi|slowed|reverb",
-        " ",
-        text,
-        flags=re.IGNORECASE,
-    )
-    words = re.findall(r"[a-z0-9]{2,}", text)
-    stop = {"the", "and", "feat", "ft", "by", "from", "with", "song", "video", "official", "new", "latest"}
-    return {w for w in words if w not in stop}
-
-
-def _title_matches(query_title: str, candidate_title: str) -> bool:
-    q_toks = _clean_title_tokens(query_title)
-    c_toks = _clean_title_tokens(candidate_title)
-    if not q_toks or not c_toks:
-        return False
-    overlap = len(q_toks & c_toks)
-    return overlap >= max(1, int(len(q_toks) * 0.6))
-
-
-async def jiosaavn_download(title: str, video_id: str) -> str | None:
-    if not title or not JIOSAAVN_API_URL:
-        return None
-
-    os.makedirs(DOWNLOAD_DIR, exist_ok=True)
-    file_path = os.path.join(DOWNLOAD_DIR, f"js_{video_id}.mp4")
-    if os.path.exists(file_path) and os.path.getsize(file_path) > 50000:
-        return file_path
-
-    clean_q = re.sub(
-        r"\(.*?\)|\[.*?\]|official\s*(?:music\s*)?video|lyric(?:al)?\s*video|full\s*song|audio",
-        "",
-        title,
-        flags=re.IGNORECASE,
-    ).strip() or title
-
-    try:
-        session = await _get_session()
-        timeout = aiohttp.ClientTimeout(total=8, connect=3)
-        async with session.get(f"{JIOSAAVN_API_URL}/search/songs", params={"q": clean_q}, timeout=timeout) as resp:
-            if resp.status != 200:
-                return None
-            payload = await resp.json(content_type=None)
-
-        data_block = payload.get("data") if isinstance(payload, dict) else payload
-        results = []
-        if isinstance(data_block, dict):
-            results = data_block.get("results") or []
-        elif isinstance(data_block, list):
-            results = data_block
-
-        if not results:
-            return None
-
-        dl_link = None
-        for item in results[:5]:
-            item_name = item.get("name") or item.get("title") or ""
-            if not _title_matches(clean_q, item_name):
-                continue
-            urls = item.get("download_url") or item.get("downloadUrl") or []
-            if not isinstance(urls, list) or not urls:
-                continue
-            by_q = {
-                str(u.get("quality", "")).lower(): (u.get("link") or u.get("url"))
-                for u in urls
-                if isinstance(u, dict)
-            }
-            dl_link = (
-                by_q.get("320kbps")
-                or by_q.get("160kbps")
-                or by_q.get("96kbps")
-                or (urls[-1].get("link") or urls[-1].get("url") if isinstance(urls[-1], dict) else None)
-            )
-            if dl_link:
-                break
-
-        if not dl_link:
-            return None
-
-        dl_timeout = aiohttp.ClientTimeout(total=15, connect=4)
-        async with session.get(dl_link, timeout=dl_timeout) as audio_resp:
-            if audio_resp.status != 200:
-                return None
-            with open(file_path, "wb") as f:
-                async for chunk in audio_resp.content.iter_chunked(262144):
-                    if chunk:
-                        f.write(chunk)
-
-        if os.path.exists(file_path) and os.path.getsize(file_path) > 50000:
-            LOGGER.info(f"SUCCESS: Downloaded '{title}' (320kbps) from JioSaavn!")
-            return file_path
-        if os.path.exists(file_path):
-            os.remove(file_path)
-    except Exception as e:
-        LOGGER.warning(f"JioSaavn fallback skipped for '{title}': {e}")
-        if os.path.exists(file_path):
-            try:
-                os.remove(file_path)
-            except Exception:
-                pass
-    return None
-
-
-def _ytdlp_sync_download(video_id: str, download_type: str) -> tuple[str | None, str | None]:
-    os.makedirs(DOWNLOAD_DIR, exist_ok=True)
-    tag = "a" if download_type == "audio" else "v"
-    base = os.path.join(DOWNLOAD_DIR, f"yt_{tag}_{video_id}")
-
-    existing = _find_downloaded_file(base)
-    if existing:
-        return existing, None
-
-    if download_type == "audio":
-        fmt = "bestaudio[ext=m4a]/bestaudio[acodec=opus]/bestaudio/best"
-    else:
-        fmt = "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]/best[height<=720]/best"
-    target_url = f"https://www.youtube.com/watch?v={video_id}"
-
-    has_cookie = bool(_find_cookie_file())
-    strategies: list[tuple[list[str] | None, bool, bool]] = []
-    if has_cookie:
-        strategies.append((["web", "mweb"], True, True))
-        strategies.append((None, True, True))
-    strategies.extend([
-        (["android_vr", "tv_embedded"], False, True),
-        (["android", "ios"], False, True),
-        (None, False, True),
-    ])
-
-    for clients, use_cookies, force_ipv4 in strategies:
-        opts = {
-            **_base_ydl_opts(clients, use_cookies=use_cookies, force_ipv4=force_ipv4),
-            "format": fmt,
-            "outtmpl": base + ".%(ext)s",
-        }
-        if download_type == "video":
-            opts["merge_output_format"] = "mp4"
-        try:
-            with yt_dlp.YoutubeDL(opts) as ydl:
-                info = ydl.extract_info(target_url, download=True)
-                prepared = ydl.prepare_filename(info) if info else None
-                real_title = (info or {}).get("title")
-            path = _find_downloaded_file(base, prepared)
-            if path:
-                return path, real_title
-        except Exception as e:
-            LOGGER.warning(f"yt-dlp attempt failed for {video_id}: {e}")
-    return None, None
-
-
-async def ytdlp_download(video_id: str, download_type: str, title: str = None) -> str | None:
-    try:
-        path, _ = await _async_run(_ytdlp_sync_download, video_id, download_type)
-        if path:
-            LOGGER.info(f"SUCCESS: Downloaded '{title or video_id}' via yt-dlp!")
-        return path
-    except Exception as e:
-        LOGGER.warning(f"yt-dlp Download Error for '{title or video_id}': {e}")
-        return None
 
 
 async def _download_chain(video_id: str, kind: str, title: str = None) -> str | None:
@@ -562,16 +335,8 @@ async def _download_chain(video_id: str, kind: str, title: str = None) -> str | 
         except Exception:
             pass
 
-    # 1. Race Shruti + Ritesh API in parallel (exact YouTube track, fastest wins)
-    path = await _race_shruti_and_ritesh(video_id, kind, title)
-
-    # 2. Strict-matched JioSaavn 320kbps fallback for audio
-    if not path and kind == "audio":
-        path = await jiosaavn_download(title, video_id)
-
-    # 3. Final yt-dlp fallback
-    if not path:
-        path = await ytdlp_download(video_id, kind, title)
+    # Ritesh API only (exact YouTube track)
+    path = await _ritesh_single_try(video_id, kind, title)
 
     return path
 
