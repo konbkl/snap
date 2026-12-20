@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 from typing import Union
 
+from dotenv import dotenv_values
 import aiohttp
 import yt_dlp
 from pyrogram.enums import MessageEntityType
@@ -22,22 +23,31 @@ except ImportError:
 DOWNLOAD_DIR = "downloads"
 LOGGER = logging.getLogger("RoohiClone")
 
+# Keep local API defaults outside the Git checkout, even across pulls.
+_key_file = Path.home() / ".config" / "roohiclone" / "youtube.env"
+_local_keys = dotenv_values(_key_file, interpolate=False) if _key_file.is_file() else {}
+
+
+def _api_key(name):
+    return (os.getenv(name) or "").strip() or (_local_keys.get(name) or "").strip()
+
+
 # 1. Shruti API (2 keys raced in parallel)
 SHRUTI_API_URL = (os.getenv("SHRUTI_API_URL") or "https://api.shrutibots.in").rstrip("/")
 SHRUTI_API_KEYS = [
     k.strip()
-    for k in (os.getenv("SHRUTI_API_KEYS") or "").split(",")
+    for k in _api_key("SHRUTI_API_KEYS").split(",")
     if k.strip()
 ]
 
 # 2. Ritesh API (raced in parallel with Shruti)
 RITESH_API_URL = os.environ.get("RITESH_API_URL", "https://yt.riteshyt.in").rstrip("/")
-RITESH_API_KEY = os.getenv("RITESH_API_KEY", "")
+RITESH_API_KEY = _api_key("RITESH_API_KEY")
 
 # 3. JioSaavn API (Strict-matched 320kbps fallback for audio)
 JIOSAAVN_API_URL = os.environ.get("JIOSAAVN_API_URL", "https://zwave-api.vercel.app").rstrip("/")
 
-_YT_API_KEY = os.getenv("YT_INNERTUBE_KEY", "")
+_YT_API_KEY = _api_key("YT_INNERTUBE_KEY")
 _YT_SEARCH_URL = "https://www.youtube.com/youtubei/v1/search"
 if _YT_API_KEY:
     _YT_SEARCH_URL += f"?key={_YT_API_KEY}"

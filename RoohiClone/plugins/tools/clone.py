@@ -67,9 +67,13 @@ ASSISTANT_START_TIMEOUT = max(10, int(os.getenv("ASSISTANT_START_TIMEOUT", "30")
 
 LOG_CHAT = CLONE_LOGGER if CLONE_LOGGER else LOGGER_ID
 
-from roohifont import CLONE_LABEL, CLONE_URL
-
-FOOTER = "\n\n" + f'<a href="{CLONE_URL}">{CLONE_LABEL}</a> · @clone_MUSICrobot'
+FOOTER = (
+    "\n\n━━━━━━━━━━━━━━━━━━\n"
+    "✨ **Start customizing your bot now! join **\n"
+    "📢 Update: @betabot_hub\n"
+    "🌚 Support: @betabot_support"
+)
+from roohifont import CLONE_URL
 
 C_BOT_COMMANDS = [
     {"command": "/clone", "description": "ᴄʟᴏɴᴇs ʏᴏᴜʀ ᴏᴡɴ ᴍᴜsɪᴄ ʙᴏᴛ"},
@@ -336,7 +340,7 @@ async def _clone_flow(client, message, _):
                         + FOOTER
                     ),
                     reply_markup=InlineKeyboardMarkup(
-                        [[InlineKeyboardButton(CLONE_LABEL, url=CLONE_URL)]]
+                        [[InlineKeyboardButton("ɢᴏ ᴀɴᴅ ᴄʟᴏɴᴇ", url=CLONE_URL)]]
                     ),
                     has_spoiler=True
                 )

@@ -50,8 +50,9 @@ class _LiveCaption(str):
 
     def format(self, user="", *args, video=None, **kwargs):
         from roohifont import fancy, quote, stream_type_label
-        return f"<b>●  {fancy('Live now')}</b>\n" + quote(
-            f"{stream_type_label(video)}\n{fancy('Requested by')}  {user}")
+        return quote(f"<b>🔴 {fancy('Live stream activated.')} | {fancy('Enjoy the music')} |</b>") + "\n" + quote(
+            f"▫️ <b>{fancy('Stream Type')} :</b> {stream_type_label(video)}\n"
+            f"▫️ <b>{fancy('Requested by')} :</b> {user}", True)
 
 
 class _QueueCaption(str):
@@ -60,9 +61,10 @@ class _QueueCaption(str):
     def format(self, pos="", title="", dur="", user="", *args, **kwargs):
         import html
         from roohifont import fancy, nice_duration, quote
-        return f"<b>✓  {fancy('Queued')}  ·  #{pos}</b>\n" + quote(
-            f"<b>{html.escape(str(title))}</b>  ·  {nice_duration(dur)}\n"
-            f"{fancy('Requested by')}  {user}")
+        return quote(f"<b>✚ {fancy('Added to queue at')} #{pos}</b>") + "\n" + quote(
+            f"▫️ <b>{fancy('Melody')} :</b> {html.escape(str(title))}\n"
+            f"▫️ <b>{fancy('Length')} :</b> {nice_duration(dur)}\n"
+            f"▫️ <b>{fancy('Requested by')} :</b> {user}", True)
 
 
 def _roohi_overrides():
@@ -82,25 +84,20 @@ def _roohi_overrides():
         "start_4": q(f"<b>{fancy('This chat is not a supergroup yet.')}</b>")
         + "\n" + q(f"<b>⚠️ {fancy('Please convert this group into a supergroup, then add me again as an admin.')}</b>\n\n"
                    f"<b>{fancy('How to convert?')}</b> {fancy('Make chat history visible for new members once.')}"),
-        "CLOSE_BUTTON": "ᴄʟᴏꜱᴇ",
-        "CLOSEMENU_BUTTON": "ᴄʟᴏꜱᴇ",
+        "CLOSE_BUTTON": "ᴄʟσsє",
+        "CLOSEMENU_BUTTON": "ᴄʟσsє",
         "BACK_BUTTON": "⟵",
-        "S_B_1": "+ ᴀᴅᴅ ᴛᴏ ɢʀᴏᴜᴘ",
-        "S_B_2": "ꜱᴜᴘᴘᴏʀᴛ",
-        "S_B_3": fancy("+ Add to group"),
-        "S_B_4": fancy("≡ Help & commands"),
-        "S_B_6": fancy("Updates ↗"),
-        "S_B_9": fancy("Support ↗"),
+        "S_B_1": "✚ ᴧᴅᴅ ᴍє ✚",
+        "S_B_2": "sᴜᴘᴘσʀᴛ",
+        "S_B_3": "✧₊ ᴧᴅᴅ ᴍє ᴛσ ʏσᴜʀ ᴄʜᴧᴛ ₊✧",
+        "S_B_4": "ʜєʟᴘ & ᴄσᴍᴍᴧηᴅs",
+        "S_B_6": "ᴜᴘᴅᴧᴛєs",
+        "S_B_9": "sᴜᴘᴘσʀᴛ",
         "help_2": q(f"<b>{fancy('Click the button below to get my help menu in your PM.')}</b>"),
-        "NO_CLONE_MSG": fancy("Tap below to create your bot with") + " @clone_MUSICrobot",
-        "start_1": "<b>♫ {0}</b>  ·  " + fancy("Online") + "  {1}\n" + q(__import__("roohifont").INTRO),
-        "start_2": languages["en"]["start_2"],
+        "start_2": __import__("roohifont").start_caption("{0}", "{1}"),
         "help_1": __import__("strings.roohihelp", fromlist=["HELP_HOME"]).HELP_HOME,
         "play_1": q(f"<b>🔎 {fancy('Searching your song...')}</b>"),
     }
-    for key, text in languages["en"].items():
-        if key != "name" and type(text) is str and key not in o:
-            languages["en"][key] = fancy(text)
     for lang in languages.values():
         lang.update(o)
 

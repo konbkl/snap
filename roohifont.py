@@ -3,9 +3,13 @@ import html
 import re
 
 # ------------------------------------------------------------------ font
-_MAP = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
-_MAP.update({"ᴧ":"ᴀ", "є":"ᴇ", "η":"ɴ", "σ":"ᴏ", "ϻ":"ᴍ", "υ":"ᴜ", "ғ":"ꜰ"})
-_TABLE = str.maketrans({**_MAP, **{k.upper(): v for k, v in _MAP.items() if k.isascii()}})
+_MAP = {
+    "a": "ᴧ", "b": "ʙ", "c": "ᴄ", "d": "ᴅ", "e": "є", "f": "ғ", "g": "ɢ",
+    "h": "ʜ", "i": "ɪ", "j": "ᴊ", "k": "ᴋ", "l": "ʟ", "m": "ᴍ", "n": "η",
+    "o": "σ", "p": "ᴘ", "q": "ǫ", "r": "ʀ", "s": "s", "t": "ᴛ", "u": "ᴜ",
+    "v": "ᴠ", "w": "ᴡ", "x": "x", "y": "ʏ", "z": "ᴢ",
+}
+_TABLE = str.maketrans({**_MAP, **{k.upper(): v for k, v in _MAP.items()}})
 
 # parts of a string that must never be converted
 _KEEP = re.compile(
@@ -55,8 +59,8 @@ def nice_duration(dur):
     h, rem = divmod(sec, 3600)
     m, s = divmod(rem, 60)
     if h:
-        return fancy(f"{h}h {m}m {s}s")
-    return fancy(f"{m}m {s}s" if m else f"{s}s")
+        return f"{h}h {m}m {s}s"
+    return f"{m}m {s}s" if m else f"{s}s"
 
 
 def stream_type_label(video=None):
@@ -66,20 +70,48 @@ def stream_type_label(video=None):
 
 def player_caption(link, title, dur, user=None, video=None):
     title = html.escape(str(title or "Unknown")[:40])
-    url = html.escape(str(link or ""), quote=True)
-    track = f'<a href="{url}">{title}</a>' if url else title
-    body = f"<b>{track}</b>\n{stream_type_label(video)}  ·  {nice_duration(dur)}"
+    link = html.escape(str(link or ""), quote=True)
+    head = quote(f"<b>{fancy('Playback activated.')} | {fancy('Enjoy the music')} |</b>")
+    body = (
+        f"▫️ <b>{fancy('Melody')} :</b> <a href=\"{link}\">{title}</a>\n"
+        f"▫️ <b>{fancy('Length')} :</b> {nice_duration(dur)}\n"
+        f"▫️ <b>{fancy('Stream Type')} :</b> {stream_type_label(video)}"
+    )
     if user:
-        body += f"\n{fancy('Requested by')}  {user}"
-    return f"<b>♫  {fancy('Now playing')}  ✧</b>\n" + quote(body)
-
-
-CLONE_URL = "https://t.me/clone_MUSICrobot"
-CLONE_LABEL = fancy("✧ Tap to clone your bot ↗")
-INTRO = fancy("Stream songs, videos, and live audio directly in your group voice chat.")
+        body += f"\n▫️ <b>{fancy('Requested by')} :</b> {user}"
+    return head + "\n" + quote(body, expandable=True)
 
 
 def start_caption(user, bot):
-    from strings import get_string
+    """Roohi start message: 'Salutations user,' + expandable welcome."""
+    head = quote(f"<b>{fancy('Salutations')} {user},</b>")
+    body = "\n".join([
+        f"✧ <b>{fancy('Welcome to')} {bot} — {fancy('a powerful and high-speed tg music bot')}</b>",
+        f"✧ <b>{fancy('Built for smooth • stable • lag-free music streaming')}</b>",
+        f"✧ <b>{fancy('Powered by an optimized youtube api for instant playback')}</b>",
+        f"✧ <b>{fancy('Enjoy high quality audio with seamless control')}</b>",
+        "•───────────────────•",
+        f"✧ <b>{fancy('Use help to view all commands and features')}</b>",
+    ])
+    return head + "\n" + quote(body, expandable=True)
 
-    return get_string("en")["start_2"].format(user, bot)
+
+# Keep the existing playback keyboard font independent from the menu font.
+_PLAYER_MAP = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"))
+_PLAYER_MAP.update({"ᴧ":"ᴀ", "є":"ᴇ", "η":"ɴ", "σ":"ᴏ", "ϻ":"ᴍ", "υ":"ᴜ", "ғ":"ꜰ"})
+_PLAYER_TABLE = str.maketrans({**_PLAYER_MAP, **{k.upper(): v for k, v in _PLAYER_MAP.items() if k.isascii()}})
+
+def player_font(text) -> str:
+    if text is None:
+        return ""
+    text = str(text)
+    out, last = [], 0
+    for m in _KEEP.finditer(text):
+        out.append(text[last:m.start()].translate(_PLAYER_TABLE))
+        out.append(m.group(0))
+        last = m.end()
+    out.append(text[last:].translate(_PLAYER_TABLE))
+    return "".join(out)
+
+CLONE_URL = "https://t.me/clone_MUSICrobot"
+CLONE_LABEL = player_font("✧ Tap to clone your bot ↗")

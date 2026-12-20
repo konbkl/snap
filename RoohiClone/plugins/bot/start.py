@@ -21,7 +21,6 @@ from RoohiClone.utils.database import (
 )
 from RoohiClone.utils.decorators.language import LanguageStart
 from RoohiClone.utils.formatters import get_readable_time
-from RoohiClone.utils.roohi import clone_button
 from RoohiClone.utils.inline import help_pannel, private_panel, start_panel
 from config import BANNED_USERS, START_IMG_URL, CMBOT
 from strings import get_string
@@ -148,7 +147,7 @@ async def start_pm(client, message: Message, _):
                     [
                         [
                             create_btn(text=_["S_B_8"], url=link, style=s_map[2]),
-                            clone_button(),
+                            create_btn(text=_["S_B_9"], url=config.SUPPORT_CHAT, style=s_map[2]),
                         ],
                     ]
                 )

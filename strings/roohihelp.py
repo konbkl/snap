@@ -18,10 +18,14 @@ def _cmd(cmd, desc):
 
 
 HELP_HOME = (
-    f"<b>≡  {fancy('Commands')}  ✧</b>\n"
-    "<blockquote>" + fancy("Choose a category below.") + "\n"
-    + fancy("Try") + " <code>/play Tum Hi Ho</code></blockquote>"
-
+    "<blockquote><b>🔮 {explore}</b></blockquote>\n\n"
+    "<blockquote><b>• {guide}</b> <a href=\"{{0}}\">{support}</a></blockquote>\n"
+    "<blockquote><b>• {prefix} ➜</b> <code>/</code></blockquote>"
+).format(
+    explore=fancy("Explore the complete command index below"),
+    guide=fancy("Access expert technical guidance & real-time support"),
+    support=fancy("here"),
+    prefix=fancy("Execute all commands using standard prefix"),
 )
 
 # order = button order in the grid (playlist section removed on purpose)
@@ -180,7 +184,7 @@ CLONE_SETTINGS = {
         _cmd("/logstatus", "check logger status."),
         "\n❏ " + fancy("Add the bot as admin in the log group first."),
     ]))),
-    "c_string": ("Assistant", _sec("Own assistant", "\n".join([
+    "c_string": ("String Session", _sec("Own assistant", "\n".join([
         _cmd("/setstring [session]", "use your own assistant account (in pm)."),
         _cmd("/connect", "login an assistant step by step."),
         _cmd("/removeassistant", "disconnect your assistant in private chat. Next play uses the default."),

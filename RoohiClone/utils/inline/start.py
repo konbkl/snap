@@ -169,9 +169,7 @@ def private_panel(_):
 
 
 def start_panel(_):
-    from RoohiClone.utils.roohi import clone_button, community_row
-    return [
-        [_mbtn("+ Add to group", url=f"https://t.me/{app.username}?startgroup=true")],
-        community_row(),
-        [clone_button()],
-    ]
+    return [[
+        _mbtn("✚ Add me ✚", url=f"https://t.me/{app.username}?startgroup=true"),
+        _mbtn("Support", url=config.SUPPORT_CHAT),
+    ]]

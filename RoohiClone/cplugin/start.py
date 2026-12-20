@@ -27,7 +27,7 @@ from RoohiClone.utils.database import clonebotdb
 from RoohiClone.core.mongo import mongodb
 from RoohiClone.utils.roohi import clone_owner, btn as _mbtn
 from roohifont import start_caption, fancy
-from RoohiClone.utils.roohi import clone_button, community_row, tg_link
+from RoohiClone.utils.roohi import tg_link
 cloneownerdb = mongodb.cloneownerdb
 
 # Initialize logging
@@ -43,9 +43,13 @@ PREMIUM_EMOJIS = [
 
 # 🎨 Dynamic Color Generator (Random Styles)
 def get_style_map():
-    return {1: ButtonStyle.SUCCESS, 2: ButtonStyle.PRIMARY, 3: ButtonStyle.PRIMARY}
+    styles = [ButtonStyle.PRIMARY, ButtonStyle.SUCCESS, ButtonStyle.DANGER]
+    random.shuffle(styles)
+    from button import RandomStyleMap
 
+    return RandomStyleMap(styles)
 
+# 🔘 Smart Button Creator
 def create_btn(text, cb=None, url=None, user_id=None, style=ButtonStyle.PRIMARY, no_emoji=False):
     kwargs = {"text": text, "style": style}
     if cb: kwargs["callback_data"] = cb
@@ -102,11 +106,16 @@ async def make_start_panel(client, bot_username, owner_id, owner_username,
 
     # 2. Help Button
     if txt_help != "HIDDEN":
-        buttons.append([create_btn(text=txt_help, cb="settings_back_helper", style=s_map[2])])
+        buttons.append([create_btn(text=txt_help, cb="settings_back_helper", style=s_map[1])])
 
-    links = community_row(support_channel, support_chat, txt_channel, txt_support)
-    if links:
-        buttons.append(links)
+    # 3. Support & Channel
+    row_support = []
+    if txt_channel != "HIDDEN":
+        row_support.append(create_btn(text=txt_channel, url=support_channel, style=s_map[2]))
+    if txt_support != "HIDDEN":
+        row_support.append(create_btn(text=txt_support, url=support_chat, style=s_map[2]))
+    if row_support:
+        buttons.append(row_support)
 
     # 4. Owner Button (SAFE LOGIC)
     if txt_owner != "HIDDEN":
@@ -144,21 +153,20 @@ async def make_start_panel(client, bot_username, owner_id, owner_username,
         else:
             buttons.insert(0, [c_btn])
 
-    buttons.append([clone_button()])
     return InlineKeyboardMarkup(buttons)
 
 
-def make_gp_panel(bot_username, txt_add, txt_support, support_chat, txt_channel="Updates ↗", channel=None):
-    buttons = []
-    if txt_add != "HIDDEN":
-        buttons.append([create_btn(text=txt_add, url=f"https://t.me/{bot_username}?startgroup=true")])
-    links = community_row(channel, support_chat, txt_channel, txt_support)
-    if links:
-        buttons.append(links)
-    buttons.append([clone_button()])
-    return InlineKeyboardMarkup(buttons)
+def make_gp_panel(bot_username, txt_add, txt_support, support_chat):
+    s_map = get_style_map()
+    buttons = [
+        [
+            create_btn(text=txt_add, url=f"https://t.me/{bot_username}?startgroup=true", style=s_map[2]),
+            create_btn(text=txt_support, url=support_chat, style=s_map[2]),
+        ]
+    ]
+    return InlineKeyboardMarkup([[b for b in buttons[0] if b.text != "HIDDEN"]])
 
-
+# =====================================================================
 # Database Helpers
 # =====================================================================
 
@@ -345,7 +353,7 @@ async def start_pm(client, message: Message, _):
                 key = InlineKeyboardMarkup([
                     [
                         create_btn(text=_["S_B_8"], url=result["link"], style=s_map[2]), 
-                        clone_button()
+                        create_btn(text=_["S_B_9"], url=C_SUPPORT_CHAT, style=s_map[2])
                     ]
                 ])
                 await m.delete()
@@ -458,8 +466,7 @@ async def start_gp(client, message: Message, _):
     raw_video = profile.get("start_video")
     raw_img = profile.get("start_image")
     C_SUPPORT_CHAT = tg_link(raw_support, config.SUPPORT_CHAT)
-    markup = make_gp_panel(a.username, txt_add, txt_support, C_SUPPORT_CHAT,
-                           profile.get("btn_channel", _["S_B_6"]), profile.get("channel"))
+    markup = make_gp_panel(a.username, txt_add, txt_support, C_SUPPORT_CHAT)
     caption = _["start_1"].format(a.mention, uptime)
     
     start_video = random.choice(raw_video.split("|||")) if raw_video else None

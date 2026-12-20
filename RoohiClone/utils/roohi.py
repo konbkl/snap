@@ -23,7 +23,7 @@ STYLES = (ButtonStyle.PRIMARY, ButtonStyle.SUCCESS, ButtonStyle.DANGER)
 
 
 def rstyle():
-    return ButtonStyle.PRIMARY
+    return random.choice(STYLES)
 
 
 from roohifont import fancy, quote, nice_duration, player_caption, _to_sec, _fmt  # noqa: F401
@@ -94,11 +94,16 @@ def _now(chat_id):
     return 0, "00:00"
 
 
-from roohifont import CLONE_LABEL, CLONE_URL
+from roohifont import CLONE_LABEL, CLONE_URL, player_font
+
+
+def _player_btn(text, *args, font=True, **kwargs):
+    kwargs.setdefault("style", ButtonStyle.PRIMARY)
+    return btn(player_font(text) if font else text, *args, font=False, **kwargs)
 
 
 def clone_button():
-    return btn(CLONE_LABEL, url=CLONE_URL, style=ButtonStyle.SUCCESS)
+    return _player_btn(CLONE_LABEL, url=CLONE_URL, style=ButtonStyle.SUCCESS)
 
 
 
@@ -111,23 +116,23 @@ def player_markup(_=None, chat_id=0, played=None, dur=None, **__):
         dur = d if dur is None else dur
     rows = []
     if _to_sec(dur):
-        rows.append([btn(progress_bar(played, dur), cb="GetTimer", font=False)])
+        rows.append([_player_btn(progress_bar(played, dur), cb="GetTimer", font=False)])
     rows.append([
-        btn(f"−{SEEK_STEP}s", cb=f"ADMIN SeekBack|{chat_id}"),
-        btn("Ⅱ Pause", cb=f"ADMIN Pause|{chat_id}"),
-        btn("▶ Resume", cb=f"ADMIN Resume|{chat_id}", style=ButtonStyle.SUCCESS),
-        btn(f"+{SEEK_STEP}s", cb=f"ADMIN SeekForward|{chat_id}"),
+        _player_btn(f"−{SEEK_STEP}s", cb=f"ADMIN SeekBack|{chat_id}"),
+        _player_btn("Ⅱ Pause", cb=f"ADMIN Pause|{chat_id}"),
+        _player_btn("▶ Resume", cb=f"ADMIN Resume|{chat_id}", style=ButtonStyle.SUCCESS),
+        _player_btn(f"+{SEEK_STEP}s", cb=f"ADMIN SeekForward|{chat_id}"),
     ])
     rows.append([
-        btn("↻ Replay", cb=f"ADMIN Replay|{chat_id}"),
-        btn("Skip ▸", cb=f"ADMIN Skip|{chat_id}"),
-        btn("■ Stop", cb=f"ADMIN Stop|{chat_id}", style=ButtonStyle.DANGER),
+        _player_btn("↻ Replay", cb=f"ADMIN Replay|{chat_id}"),
+        _player_btn("Skip ▸", cb=f"ADMIN Skip|{chat_id}"),
+        _player_btn("■ Stop", cb=f"ADMIN Stop|{chat_id}", style=ButtonStyle.DANGER),
     ])
     ap = _autoplay_state(chat_id)
     rows.append([
-        btn("Auto · " + ("On" if ap else "Off"), cb=f"ADMIN Autoplay|{chat_id}",
+        _player_btn("Auto · " + ("On" if ap else "Off"), cb=f"ADMIN Autoplay|{chat_id}",
             style=ButtonStyle.SUCCESS if ap else ButtonStyle.PRIMARY),
-        btn("× Close", cb="close"),
+        _player_btn("× Close", cb="close"),
     ])
     rows.append([clone_button()])
     return rows
@@ -398,7 +403,7 @@ def help_markup(is_clone=False, show_clone_settings=False, back_cb=None):
         if show_clone_settings:
             rows.append([btn("⚙️ Clone Settings", cb="roohihelp csettings")])
     else:
-        rows.append([clone_button()])
+        rows.append([btn("Clone Feature", cb="roohihelp clonefeat")])
     rows.append([btn("⟵", cb=back_cb or ("settingsback_home" if is_clone else "roohi_home"), font=False)])
     return InlineKeyboardMarkup(rows)
 
@@ -476,10 +481,10 @@ def community_row(channel=None, support=None, updates_label="Updates ↗", suppo
 
 def main_start_markup(bot_username):
     return InlineKeyboardMarkup([
-        [btn("+ Add to group", url=f"https://t.me/{bot_username}?startgroup=true")],
-        [btn("≡ Help & commands", cb="settings_back_helper")],
-        community_row(),
-        [clone_button()],
+        [btn("✧₊ Add me to your chat ₊✧", url=f"https://t.me/{bot_username}?startgroup=true")],
+        [btn("Help & Commands", cb="settings_back_helper")],
+        [btn("Updates", url=config.SUPPORT_CHANNEL), btn("Support", url=config.SUPPORT_CHAT)],
+        [btn("How to clone", cb="roohihelp clonefeat")],
     ])
 
 
