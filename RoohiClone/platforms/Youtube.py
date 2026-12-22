@@ -33,7 +33,7 @@ def _api_key(name, default=""):
 
 # 1. Ritesh API
 RITESH_API_URL = os.environ.get("RITESH_API_URL", "https://yt.riteshyt.in").rstrip("/")
-RITESH_API_KEY = _api_key("RITESH_API_KEY", "riteshpermanent_6e2e564b3b37175d82acfce7")
+RITESH_API_KEY = _api_key("RITESH_API_KEY", "riteshfree2e0b01fa5af5e94c32ae49d8)
 
 _YT_API_KEY = _api_key("YT_INNERTUBE_KEY", "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8")
 _YT_SEARCH_URL = "https://www.youtube.com/youtubei/v1/search"
