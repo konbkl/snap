@@ -31,9 +31,9 @@ def _api_key(name, default=""):
     return (os.getenv(name) or "").strip() or (_local_keys.get(name) or "").strip() or default
 
 
-# 1. Ritesh API
-RITESH_API_URL = os.environ.get("RITESH_API_URL", "https://yt.riteshyt.in").rstrip("/")
-RITESH_API_KEY = _api_key("RITESH_API_KEY", "riteshfree2e0b01fa5af5e94c32ae49d8)
+# ShrutiBots API
+SHRUTI_API_URL = os.environ.get("SHRUTI_API_URL", "https://api.shrutibots.in").rstrip("/")
+SHRUTI_API_KEY = _api_key("SHRUTI_API_KEY", "ShrutiBotsa4yEBE8UFL8BNe0yc45p")
 
 _YT_API_KEY = _api_key("YT_INNERTUBE_KEY", "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8")
 _YT_SEARCH_URL = "https://www.youtube.com/youtubei/v1/search"
@@ -248,14 +248,19 @@ async def _search_tracks(query: str, limit: int = 1) -> list[dict]:
         LOGGER.error(f"yt-dlp search fallback failed: {e}")
 
     return []
-# ----------------- FAST DOWNLOADER (Ritesh API ONLY) -----------------
-async def _stream_or_json_download(url: str, params: dict, file_path: str, timeout_sec: int = 25) -> bool:
+# ----------------- FAST DOWNLOADER (ShrutiBots API ONLY) -----------------
+async def _stream_or_json_download(url: str, params: dict, file_path: str, timeout_sec: int = 300) -> bool:
     session = await _get_session()
-    timeout = aiohttp.ClientTimeout(total=timeout_sec, connect=6)
+    timeout = aiohttp.ClientTimeout(total=timeout_sec, connect=10)
     tmp_path = f"{file_path}.part"
     try:
         async with session.get(url, params=params, timeout=timeout) as resp:
             if resp.status != 200:
+                try:
+                    err = await resp.json(content_type=None)
+                    LOGGER.warning(f"ShrutiBots API {resp.status}: {err.get('detail', err)}")
+                except Exception:
+                    LOGGER.warning(f"ShrutiBots API HTTP {resp.status}")
                 return False
             ctype = (resp.headers.get("Content-Type") or "").lower()
             if "application/json" in ctype or "text/plain" in ctype:
@@ -292,8 +297,8 @@ async def _stream_or_json_download(url: str, params: dict, file_path: str, timeo
             except Exception:
                 pass
         raise
-    except Exception:
-        pass
+    except Exception as e:
+        LOGGER.warning(f"ShrutiBots download error: {e}")
 
     if os.path.exists(tmp_path):
         try:
@@ -303,26 +308,26 @@ async def _stream_or_json_download(url: str, params: dict, file_path: str, timeo
     return False
 
 
-async def _ritesh_single_try(video_id: str, dl_kind: str, title: str | None) -> str | None:
-    if not RITESH_API_URL or not RITESH_API_KEY:
+async def _shruti_single_try(video_id: str, dl_kind: str, title: str | None) -> str | None:
+    if not SHRUTI_API_URL or not SHRUTI_API_KEY:
         return None
     os.makedirs(DOWNLOAD_DIR, exist_ok=True)
     ext = "mp4" if dl_kind == "video" else "mp3"
-    file_path = os.path.join(DOWNLOAD_DIR, f"rit_{video_id}.{ext}")
+    file_path = os.path.join(DOWNLOAD_DIR, f"shruti_{video_id}.{ext}")
     if os.path.exists(file_path) and os.path.getsize(file_path) > 50000:
         return file_path
 
     params = {
-        "query": video_id,
-        "dl_type": dl_kind,
-        "quality": 720,
-        "api_key": RITESH_API_KEY,
+        "url": video_id,
+        "type": dl_kind,
+        "api_key": SHRUTI_API_KEY,
     }
-    ok = await _stream_or_json_download(f"{RITESH_API_URL}/download", params, file_path, timeout_sec=30)
+    timeout_sec = 600 if dl_kind == "video" else 300
+    ok = await _stream_or_json_download(f"{SHRUTI_API_URL}/download", params, file_path, timeout_sec=timeout_sec)
     if ok:
-        LOGGER.info(f"SUCCESS: '{title or video_id}' via Ritesh API!")
+        LOGGER.info(f"SUCCESS: '{title or video_id}' via ShrutiBots API!")
         return file_path
-    LOGGER.warning(f"Ritesh API failed for '{title or video_id}' ({dl_kind})")
+    LOGGER.warning(f"ShrutiBots API failed for '{title or video_id}' ({dl_kind})")
     return None
 
 
@@ -335,10 +340,7 @@ async def _download_chain(video_id: str, kind: str, title: str = None) -> str | 
         except Exception:
             pass
 
-    # Ritesh API only (exact YouTube track)
-    path = await _ritesh_single_try(video_id, kind, title)
-
-    return path
+    return await _shruti_single_try(video_id, kind, title)
 
 
 async def download_song(link: str, title: str = None) -> str | None:
@@ -353,6 +355,8 @@ async def download_video(link: str, title: str = None) -> str | None:
     if not video_id or len(video_id) < 3:
         return None
     return await _download_chain(video_id, "video", title)
+
+
 # ----------------- YOUTUBE API CLASS -----------------
 class YouTubeAPI:
     def __init__(self):
